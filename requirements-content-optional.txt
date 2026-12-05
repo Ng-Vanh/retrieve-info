@@ -1,0 +1,9 @@
+-r requirements-content.txt
+beautifulsoup4>=4.12,<5
+trafilatura>=2,<3
+readability-lxml>=0.8,<1
+playwright>=1.50,<2
+requests>=2.32,<3
+psutil>=6,<8
+scrapy>=2.13,<3
+selenium>=4.20,<5

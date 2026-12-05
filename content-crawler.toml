@@ -1,0 +1,35 @@
+[crawler]
+poll_interval = 15
+export_interval = 60
+export_batch = 50
+status_interval = 30
+max_bytes = 10485760
+robots_ttl = 3600
+browser_concurrency = 1
+user_agent = "HustContentCrawler/1.0"
+
+[defaults]
+timeout = 25
+delay = 2
+concurrency = 1
+retry_interval = 15
+retry_max = 3600
+cooldown = 120
+cooldown_threshold = 2
+max_delay = 120
+method = "http"
+extractor = "auto"
+browser_fallback = false
+min_chars = 80
+
+[domains."hust.edu.vn"]
+timeout = 30
+delay = 2.5
+
+[domains."clc.hust.edu.vn"]
+timeout = 25
+delay = 2
+
+[domains."fami.hust.edu.vn"]
+timeout = 25
+delay = 2

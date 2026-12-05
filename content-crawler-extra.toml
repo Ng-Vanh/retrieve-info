@@ -1,0 +1,93 @@
+[crawler]
+poll_interval = 15
+export_interval = 60
+export_batch = 50
+status_interval = 30
+max_bytes = 10485760
+robots_ttl = 3600
+browser_concurrency = 1
+user_agent = "HustContentCrawler/1.0"
+
+[defaults]
+timeout = 25
+delay = 2
+concurrency = 1
+retry_interval = 15
+retry_max = 3600
+cooldown = 120
+cooldown_threshold = 2
+max_delay = 120
+method = "http"
+extractor = "auto"
+browser_fallback = false
+min_chars = 80
+
+[domains."research.hust.edu.vn"]
+[domains."soict.hust.edu.vn"]
+[domains."sem.hust.edu.vn"]
+[domains."seee.hust.edu.vn"]
+[domains."sep.hust.edu.vn"]
+[domains."bktextile.hust.edu.vn"]
+[domains."ai4life.hust.edu.vn"]
+[domains."icech.hust.edu.vn"]
+[domains."fintech.hust.edu.vn"]
+[domains."icef.hust.edu.vn"]
+[domains."sdh.hust.edu.vn"]
+selectors = ["//*[contains(concat(' ',normalize-space(@class),' '),' body-content ')]"]
+
+# NukeViet CMS HUST subdomains (cùng cấu trúc với hust.edu.vn)
+[domains."scls.hust.edu.vn"]
+selectors = [
+  "//*[@id='hometext' or @id='bodytext']",
+  "//*[contains(concat(' ',normalize-space(@class),' '),' news-bodyhtml ')]",
+  "//*[contains(concat(' ',normalize-space(@class),' '),' bodytext ')]",
+]
+
+[domains."sme.hust.edu.vn"]
+selectors = [
+  "//*[@id='hometext' or @id='bodytext']",
+  "//*[contains(concat(' ',normalize-space(@class),' '),' news-bodyhtml ')]",
+  "//*[contains(concat(' ',normalize-space(@class),' '),' bodytext ')]",
+]
+
+[domains."smse.hust.edu.vn"]
+selectors = [
+  "//*[@id='hometext' or @id='bodytext']",
+  "//*[contains(concat(' ',normalize-space(@class),' '),' news-bodyhtml ')]",
+  "//*[contains(concat(' ',normalize-space(@class),' '),' bodytext ')]",
+]
+
+[domains."fpt.hust.edu.vn"]
+selectors = [
+  "//*[@id='hometext' or @id='bodytext']",
+  "//*[contains(concat(' ',normalize-space(@class),' '),' news-bodyhtml ')]",
+  "//*[contains(concat(' ',normalize-space(@class),' '),' bodytext ')]",
+]
+
+[domains."fed.hust.edu.vn"]
+selectors = [
+  "//*[@id='hometext' or @id='bodytext']",
+  "//*[contains(concat(' ',normalize-space(@class),' '),' news-bodyhtml ')]",
+  "//*[contains(concat(' ',normalize-space(@class),' '),' bodytext ')]",
+]
+
+[domains."svbk.hust.edu.vn"]
+selectors = [
+  "//*[@id='hometext' or @id='bodytext']",
+  "//*[contains(concat(' ',normalize-space(@class),' '),' news-bodyhtml ')]",
+  "//*[contains(concat(' ',normalize-space(@class),' '),' bodytext ')]",
+]
+
+[domains."act.hust.edu.vn"]
+selectors = [
+  "//*[@id='hometext' or @id='bodytext']",
+  "//*[contains(concat(' ',normalize-space(@class),' '),' news-bodyhtml ')]",
+  "//*[contains(concat(' ',normalize-space(@class),' '),' bodytext ')]",
+]
+
+[domains."iet.hust.edu.vn"]
+selectors = [
+  "//*[@id='hometext' or @id='bodytext']",
+  "//*[contains(concat(' ',normalize-space(@class),' '),' news-bodyhtml ')]",
+  "//*[contains(concat(' ',normalize-space(@class),' '),' bodytext ')]",
+]
