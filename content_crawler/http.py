@@ -63,6 +63,14 @@ def check_status(response):
         raise FetchProblem('temporary',f'Unexpected HTTP {status}',status=status,retry_after=after)
 
 
+def with_slash(url):
+    """https://h/a/b -> https://h/a/b/ ; None if it already ends in / or looks like a file."""
+    p=urlsplit(url)
+    last=p.path.rsplit('/',1)[-1]
+    if not last or '.' in last:return None
+    return urlunsplit(p._replace(path=p.path+'/'))
+
+
 class HttpClient:
     def __init__(self,store,config,*,transport=None,clock=time.time,sleep=asyncio.sleep):
         self.store,self.config=store,config
@@ -79,6 +87,9 @@ class HttpClient:
         self.group_next={g:0.0 for g in groups}
         self.group_hosts={g:[h for h in config.domains if self.group_of[h]==g] for g in groups}
         self.robot_locks={}
+        # Hosts seen redirecting /path -> /path/ (NukeViet, WordPress). Our URL lists lost the
+        # trailing slash, so each URL cost an extra rate-limited request; add it up front instead.
+        self.slash_hosts=set()
 
     async def raw(self,url,host):
         cfg=self.config.domains[host]
@@ -182,13 +193,21 @@ class HttpClient:
         if error or not normalized:
             raise FetchProblem('permanent',error or 'invalid_url')
         current=normalized;seen=set()
+        guessed=with_slash(normalized) if host in self.slash_hosts else None
+        if guessed:current=guessed
         for _ in range(6):
             if current in seen:raise FetchProblem('permanent','Redirect loop')
             seen.add(current)
             await self.robots(current,host)
             reply=await self.raw(current,host)
             if reply.status in {301,302,303,307,308}:
-                current=self.redirect_target(reply,current,host)
+                target=self.redirect_target(reply,current,host)
+                if target==with_slash(current):
+                    self.slash_hosts.add(host)
+                current=target
+                continue
+            if guessed and current==guessed and reply.status in {404,410}:
+                current=normalized;guessed=None  # this URL really has no trailing slash
                 continue
             check_status(reply)
             return reply
