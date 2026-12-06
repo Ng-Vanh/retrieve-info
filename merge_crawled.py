@@ -20,6 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data'))
 from clean_urls import normalize  # noqa: E402
+from content_crawler.documents import bad_title, title_from_url  # noqa: E402
 from urllib.parse import urlencode, urlunsplit  # noqa: E402
 
 
@@ -51,6 +52,8 @@ def main(argv=None):
                 sources[d] += 1
                 r.setdefault('doc_type', 'html')
                 r.setdefault('char_count', len(r['content']))
+                if r['doc_type'] != 'html' and bad_title(r.get('title') or ''):
+                    r['title'] = title_from_url(r['url'])  # fix titles crawled before the fix
                 k = key(r.get('final_url') or r['url'])
                 old = by_url.get(k)
                 if old is None or (r.get('updated_at') or 0) > (old.get('updated_at') or 0):

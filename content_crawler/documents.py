@@ -47,9 +47,18 @@ def document_kind(mime: str, url: str, body: bytes = b'') -> str | None:
     return None
 
 
-def _title_from_url(url: str) -> str:
+def title_from_url(url: str) -> str:
     name = unquote(urlsplit(url).path.rsplit('/', 1)[-1])
     return re.sub(r'[-_+\s]+', ' ', name.rsplit('.', 1)[0]).strip()
+
+
+# Vietnamese metadata written in a legacy code page and decoded as Latin-1 ("LÊCH THI HÌC Kò",
+# "Ëa iÃm"): these symbols never appear in real Vietnamese titles.
+MOJIBAKE = re.compile('[°¡¯¨ËÍÏÎÌÈÄÅÆÇÐÑÖØÞßæçëîïðñöøþÿ¤¦§«¬®±²³µ¶¸¹º»¼½¾¿]')
+
+
+def bad_title(title: str) -> bool:
+    return not title or bool(GENERIC_TITLE.match(title)) or bool(MOJIBAKE.search(title))
 
 
 GENERIC_TITLE = re.compile(r'^(microsoft\s+(word|excel|powerpoint)|powerpoint presentation|slide \d+|untitled|document|title|book\d*)\b', re.I)
@@ -140,8 +149,8 @@ def extract_document(body: bytes, kind: str, url: str, *, min_chars: int = 80) -
     if len(text) < min_chars or sum(c.isalpha() for c in text) < min_chars // 3:
         # Usually a scanned PDF (images only); OCR is out of scope here.
         raise ContentProblem('no_text', f'Insufficient document text: {len(text)} characters (scanned?)')
-    if not title or GENERIC_TITLE.match(title):  # template metadata ("Microsoft Word - ...")
-        title = _title_from_url(url)
+    if bad_title(title):  # empty, template ("Microsoft Word - ...") or mis-decoded metadata
+        title = title_from_url(url)
     title = unicodedata.normalize('NFC', title)
     info.update(characters=len(text), doc_type=kind)
     return Extraction(text, title, f'document:{kind}', info)
