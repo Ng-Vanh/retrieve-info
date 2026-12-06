@@ -15,6 +15,7 @@ from .http import HttpClient, FetchProblem
 from .input import ingest, producer_finished, input_caught_up
 
 LOG=logging.getLogger(__name__)
+DEAD_HOST_FAILURES=8  # consecutive connection errors on a host that never succeeded
 
 
 def backoff(cfg,attempt,rng=random.uniform):
@@ -109,6 +110,12 @@ class Runner:
             if problem.status==429 or problem.retry_after:
                 updates['delay']=min(cfg.max_delay,max(cfg.delay,state['delay'])*2)
             self.store.domain_update(host,**updates)
+            # Dead host: never answered (no DNS record / always times out). Per-URL retry caps would
+            # still cost days on such a host (cooldown between every attempt), so give up on all of it.
+            if problem.status is None and failures>=DEAD_HOST_FAILURES and self.store.counts(host)['SUCCESS']==0:
+                dropped=self.store.fail_host(host,f'host unreachable: {failures} consecutive connection errors, no success')
+                LOG.warning('DEAD_HOST domain=%s dropped=%s reason=%s',host,dropped,problem)
+                return
         LOG.warning('RETRY domain=%s url=%s attempts=%s wait=%.2fs reason=%s',host,url,row['attempts'],wait,problem)
 
     def status(self):

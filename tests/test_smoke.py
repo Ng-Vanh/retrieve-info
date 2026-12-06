@@ -122,3 +122,28 @@ def test_html_pdf_docx_xlsx(crawl):
     assert types == {'/news/dang-ky-hoc-phan.html': 'html', '/uploads/quy-che.pdf': 'pdf',
                      '/uploads/bieu-mau.docx': 'docx', '/uploads/lich-thi.xlsx': 'xlsx'}
     assert set(records[0]) >= {'url', 'domain', 'title', 'content', 'final_url', 'content_hash', 'char_count'}
+
+
+def test_dead_host_is_dropped(tmp_path):
+    """A host that never answers is given up entirely instead of retried URL by URL."""
+    from content_crawler.http import FetchProblem, HttpClient
+    host = 'dead.hust.edu.vn'
+    source, output = tmp_path / 'src', tmp_path / 'out'
+    (source / 'domains').mkdir(parents=True)
+    (source / 'domains' / f'{host}.txt').write_text(
+        ''.join(f'https://{host}/p{i}\n' for i in range(30)), encoding='utf-8')
+    (source / 'DONE').touch()
+
+    async def dead(url, cfg):
+        raise FetchProblem('temporary', 'ClientConnectorDNSError: no such host')
+
+    cfg = DomainConfig(delay=0.01, retry_interval=0.01, retry_max=0.02, cooldown=0.01, max_delay=0.02)
+    config = Config(domains={host: cfg}, poll_interval=0.05, status_interval=60)
+    store = Store(output / 'content.sqlite3', config.domains)
+    runner = Runner(store, config, source, output, client=HttpClient(store, config, transport=dead),
+                    marker=source / 'DONE')
+    assert asyncio.run(runner.run(max_runtime=10)) == 'completed'
+    counts = store.counts(host)
+    assert counts['FAILED_PERMANENT'] == 30 and counts['SUCCESS'] == 0
+    assert store.db.execute("select count(*) from urls where error like 'host unreachable%'").fetchone()[0] > 20
+    store.close()

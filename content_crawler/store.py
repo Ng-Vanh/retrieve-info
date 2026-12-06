@@ -94,6 +94,12 @@ class Store:
             self.db.execute("UPDATE urls SET status='FAILED_PERMANENT',error=?,http_status=?,updated_at=? WHERE url=?",
                             (reason, status, time.time() if now is None else now, url))
 
+    def fail_host(self, host, reason, now=None):
+        with self.db:
+            return self.db.execute("UPDATE urls SET status='FAILED_PERMANENT',error=?,updated_at=? "
+                                   "WHERE domain=? AND status IN ('PENDING','RETRY','PROCESSING')",
+                                   (reason, time.time() if now is None else now, host)).rowcount
+
     def domain(self, host):
         return self.db.execute('SELECT * FROM domains WHERE host=?', (host,)).fetchone()
 
