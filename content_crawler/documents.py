@@ -54,7 +54,7 @@ def title_from_url(url: str) -> str:
 
 # Vietnamese metadata written in a legacy code page and decoded as Latin-1 ("LÊCH THI HÌC Kò",
 # "Ëa iÃm"): these symbols never appear in real Vietnamese titles.
-MOJIBAKE = re.compile('[°¡¯¨ËÍÏÎÌÈÄÅÆÇÐÑÖØÞßæçëîïðñöøþÿ¤¦§«¬®±²³µ¶¸¹º»¼½¾¿]')
+MOJIBAKE = re.compile('[°¡¯¨ËÏÎÄÅÆÇÐÑÖØÞßæçëîïðñöøþÿ¤¦§«¬®±²³µ¶¸¹º»¼½¾¿]')  # not À-Ý letters used in Vietnamese
 
 
 def bad_title(title: str) -> bool:
