@@ -9,6 +9,7 @@ import random
 import time
 
 from .browser import Browser
+from .documents import document_kind, extract_document
 from .extract import ContentProblem, decode_html, extract
 from .http import HttpClient, FetchProblem
 from .input import ingest, producer_finished, input_caught_up
@@ -40,6 +41,11 @@ class Runner:
         try:
             reply=await (self.renderer.render(url) if cfg.method=='playwright' else self.client.fetch(url))
             mime=reply.headers.get('content-type','').split(';')[0].strip().lower()
+            kind=document_kind(mime,reply.url,reply.body)
+            if kind:
+                result=extract_document(reply.body,kind,reply.url,min_chars=cfg.min_chars)
+                self.save(row,reply,result)
+                return
             if mime not in {'text/html','application/xhtml+xml'}:
                 raise FetchProblem('permanent',f'Unsupported content type: {mime or "missing"}',status=reply.status)
             source=decode_html(reply.body,reply.headers.get('content-type',''))
@@ -50,14 +56,11 @@ class Runner:
                     reply=await self.renderer.render(url,initial_response=reply)
                     result=extract(decode_html(reply.body,reply.headers.get('content-type','')),host,min_chars=cfg.min_chars,method=cfg.extractor,selectors=cfg.selectors)
                 else:raise
-            self.store.success(url,result.text,title=result.title,method=result.method,fetch_method=reply.fetch_method,final_url=reply.url,quality=result.quality)
-            state=self.store.domain(host)
-            self.store.domain_update(host,failures=0,delay=max(cfg.delay,state['delay']*0.95))
-            self.successes+=1;self.since_export+=1
-            self.domain_successes[host]+=1
-            LOG.info('SUCCESS domain=%s url=%s chars=%s method=%s/%s attempts=%s',host,url,len(result.text),reply.fetch_method,result.method,row['attempts'])
+            self.save(row,reply,result)
         except ContentProblem as exc:
-            if exc.kind=='access_denied':
+            if exc.kind=='dependency':
+                raise RuntimeError(str(exc)) from exc  # setup error, not a website problem
+            if exc.kind in {'access_denied','unsupported','invalid_document','no_text'}:
                 await self.failed(row,FetchProblem('permanent',str(exc)))
             elif exc.kind=='not_found':
                 await self.failed(row,FetchProblem('not_found',str(exc),status=404))
@@ -72,6 +75,15 @@ class Runner:
             raise
         # Unexpected exceptions deliberately propagate: code/storage errors must not be
         # mistaken for a website outage and retried forever. Startup recovers PROCESSING.
+
+    def save(self,row,reply,result):
+        host,url=row['domain'],row['url'];cfg=self.config.domains[host]
+        self.store.success(url,result.text,title=result.title,method=result.method,fetch_method=reply.fetch_method,final_url=reply.url,quality=result.quality)
+        state=self.store.domain(host)
+        self.store.domain_update(host,failures=0,delay=max(cfg.delay,state['delay']*0.95))
+        self.successes+=1;self.since_export+=1
+        self.domain_successes[host]+=1
+        LOG.info('SUCCESS domain=%s url=%s chars=%s method=%s/%s attempts=%s',host,url,len(result.text),reply.fetch_method,result.method,row['attempts'])
 
     async def failed(self,row,problem):
         host,url=row['domain'],row['url'];cfg=self.config.domains[host];now=time.time()

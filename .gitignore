@@ -8,3 +8,9 @@ __pycache__/
 *.egg-info/
 .venv/
 venv/
+
+# crawl
+crawl_parts/
+output_*/
+output/
+.pytest_cache/

@@ -108,6 +108,9 @@ def page_problem(tree):
     labels=[' '.join(el.itertext()).strip().casefold() for el in tree.xpath('//title | //h1')]
     if tree.xpath("//*[contains(concat(' ',normalize-space(@class),' '),' error404 ') or @id='error404']"):
         return ContentProblem('not_found','Soft 404 page template')
+    if tree.xpath("//*[contains(concat(' ',normalize-space(@class),' '),' floodblocker ')]") or any(re.match(r'^hãy đợi\b', t) for t in labels):
+        # NukeViet anti-flood (hust.edu.vn): temporary, so the domain cools down instead of saving it.
+        return ContentProblem('temporary','Anti-flood wait page (rate limited); cooling down')
     if tree.xpath("//*[@id='cf-challenge-running' or @id='challenge-form']") or any(re.search(r'^(just a moment[.!…]*|access denied|attention required|verify (you are|that you are) human|captcha)\s*(?:[|–-].*)?$', title) for title in labels):
         return ContentProblem('access_denied','Access-control/challenge page; no bypass attempted')
     if any(re.search(r'^(404\b|410\b|page not found\b|not found\b|không tìm thấy trang\b|trang không tồn tại\b)',title) for title in labels):
@@ -168,6 +171,15 @@ def extract(source: str, host: str, *, min_chars=80, method='auto', selectors=No
                 best_text,best_chosen=rendered,label
             if len(rendered)>=min_chars:
                 break
+        if len(best_text)<min_chars and method=='auto' and importlib.util.find_spec('trafilatura'):
+            # Generic templates without article/main (e.g. NukeViet sites): boilerplate removal by trafilatura.
+            import trafilatura
+            generic=trafilatura.extract(source,output_format='txt',include_comments=False,include_tables=True,favor_recall=True,deduplicate=False) or ''
+            generic='\n'.join(s for s in (re.sub(r'\s+',' ',line).strip() for line in generic.splitlines()) if s)
+            if len(generic)>len(best_text):
+                best_text,best_chosen=generic,'trafilatura_fallback'
+                # The first loose <h1> on such templates is often a block heading, not the page title.
+                title=re.sub(r'\s+',' ',''.join(tree.xpath('//title/text()'))).strip() or title
         if not best_text:
             body=tree.xpath('//body') or [tree]
             body_text=_render_roots(body)

@@ -144,6 +144,7 @@ class Store:
                 stream.flush()
                 os.fsync(stream.fileno())
             os.replace(temporary, target)
+            self._export_jsonl(output, host)
             if os.name == 'posix':
                 fd = os.open(output, os.O_RDONLY)
                 try:
@@ -151,6 +152,24 @@ class Store:
                 finally:
                     os.close(fd)
             self.dirty.discard(host)
+
+    def _export_jsonl(self, output: Path, host):
+        """Same schema as the HF dataset (ngvanh22/hust_dataset) plus doc_type."""
+        target = output / f'{host}.jsonl'
+        temporary = target.with_suffix('.jsonl.tmp')
+        with temporary.open('w', encoding='utf-8', newline='\n') as stream:
+            for row in self.db.execute("SELECT url,title,content,final_url,content_hash,method,quality,updated_at "
+                                       "FROM urls WHERE domain=? AND status='SUCCESS' ORDER BY url", (host,)):
+                quality = json.loads(row['quality'] or '{}')
+                stream.write(json.dumps({
+                    'url': row['url'], 'domain': host, 'title': row['title'] or '', 'content': row['content'],
+                    'final_url': row['final_url'], 'content_hash': row['content_hash'],
+                    'char_count': len(row['content']), 'method': row['method'],
+                    'doc_type': quality.get('doc_type', 'html'), 'updated_at': row['updated_at'],
+                }, ensure_ascii=False) + '\n')
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, target)
 
     def close(self):
         self.db.close()
