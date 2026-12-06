@@ -1,5 +1,8 @@
 # Hướng dẫn crawl nội dung (chia việc theo host)
 
+> Tình trạng 06/12: part-2..4 (chia theo host) đã chạy trên máy Tú; `ctt` đã ngừng → crawl tin eHUST
+> (`discover_urls.py`); `fami` lấy từ sitemap, `research` BFS lại. **Việc còn lại: part-1 (mục dưới).**
+
 Danh sách cần crawl: `data/crawl_input/urls_todo.tsv` — **47.617 URL** (32.250 nếu bỏ `dlib`), đã:
 - lọc rác (tag, author, phân trang, tìm kiếm, feed, savefile, action Liferay, host cần đăng nhập, ảnh/css/js…) bằng `data/clean_urls.py`;
 - trừ 10.064 URL đã có trên HF `ngvanh22/hust_dataset` bằng `data/make_todo.py`.
@@ -32,6 +35,27 @@ python crawl-content.py status --config crawl_parts/part-1/crawl.toml --output o
 - Ctrl+C rồi chạy lại cùng lệnh là **resume** (trạng thái lưu trong `output_part-1/content.sqlite3`).
 - Kết quả: `output_part-1/<host>.jsonl` (schema giống dataset HF + `doc_type`: html/pdf/docx/xlsx/pptx).
 - Nộp lại: gửi các file `*.jsonl` (không cần sqlite).
+
+## Part-1: hust.edu.vn + 10 site chung server — chia cho Huy, Hiếu, Việt Anh, Lâm
+
+`data/crawl_input/part1_urls.txt` (18.133 URL) = 11 host cùng server `202.191.59.134`:
+`hust.edu.vn` (12.784), `scls`, `sme`, `smse`, `fed`, `svbk`, `fpt`, `cdt`, `act`, `icpt`, `iet`.
+Không chia theo host được (1 host quá lớn) → **mỗi người nhận 1/4 URL của mọi host**, chạy từ máy mình:
+
+```bash
+git checkout feat/crawl-docs-split && pip install -r requirements-content.txt
+python prepare_crawl.py data/crawl_input/part1_urls.txt --parts 4 --by-url \
+    --names huy,hieu,vietanh,lam --out crawl_parts_p1      # ai chạy cũng ra kết quả giống nhau
+# Huy: P=huy | Hiếu: P=hieu | Việt Anh: P=vietanh | Lâm: P=lam
+python crawl-content.py run --config crawl_parts_p1/$P/crawl.toml --source crawl_parts_p1/$P \
+    --output output_p1_$P --producer-done-file crawl_parts_p1/$P/DONE
+```
+- Mỗi người ~4.530 URL, **1 request / 10s** tới server này → **~12–13 giờ**, máy cần chạy liên tục
+  (Ctrl+C / tắt máy thì chạy lại đúng lệnh trên để resume).
+- Tổng 4 người ≈ 0,4 req/s tới server — thấp hơn nhiều mức từng gây 429 (~3 req/s từ 1 máy).
+  **Không** giảm `delay`, không chạy 2 tiến trình trên cùng máy/mạng.
+- Gặp trang "Hãy đợi..." (chống flood) crawler tự nghỉ 30 phút; nếu nghỉ liên tục, báo nhóm.
+- Xong: gửi `output_p1_$P/*.jsonl`.
 
 ## Quy tắc lịch sự (đã cấu hình sẵn trong `crawl.toml`, đừng tăng)
 - 1 kết nối/host, delay 3s; `hust.edu.vn` delay 10s, gặp trang chống flood "Hãy đợi..." thì nghỉ 30 phút.

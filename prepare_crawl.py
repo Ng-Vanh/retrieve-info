@@ -100,6 +100,11 @@ def main(argv=None):
     p.add_argument('--exclude-host', action='append', default=None,
                    help=f'bỏ host (mặc định: {DEFAULT_EXCLUDE}); truyền "" để không bỏ host nào')
     p.add_argument('--limit-per-host', type=int, help='chỉ lấy N URL đầu mỗi host (để chạy thử)')
+    p.add_argument('--by-url', action='store_true',
+                   help='chia URL của MỌI host đều cho các phần (round-robin) thay vì chia theo host. '
+                        'Dùng cho nhóm host chung 1 server quá lớn (part-1: hust.edu.vn + 10 site), '
+                        'mỗi người chạy từ máy/IP của mình; mọi host chung server nhận delay của host chậm nhất.')
+    p.add_argument('--names', help='tên thư mục các phần, phân tách bằng dấu phẩy (vd huy,hieu,vietanh,lam)')
     args = p.parse_args(argv)
 
     exclude = {h for h in (args.exclude_host if args.exclude_host is not None else DEFAULT_EXCLUDE) if h}
@@ -108,24 +113,40 @@ def main(argv=None):
     if not by_host:
         raise SystemExit('Không có URL nào')
 
+    names = args.names.split(',') if args.names else [f'part-{i}' for i in range(1, args.parts + 1)]
+    if len(names) != args.parts:
+        raise SystemExit('--names phải có đúng --parts tên')
     groups = {h: server_of(h) for h in by_host}
     shared = Counter(groups.values())
-    for i, bucket in enumerate(split(by_host, args.parts, groups), 1):
-        part = args.out / f'part-{i}'
+    group_delay = {}
+    for h, opts in SLOW_HOSTS.items():
+        if h in groups:
+            group_delay[groups[h]] = max(group_delay.get(groups[h], 0), opts['delay'])
+    if args.by_url:
+        slices = [{h: sorted(u)[i::args.parts] for h, u in by_host.items()} for i in range(args.parts)]
+        buckets = [{'hosts': [h for h in sl if sl[h]], 'total': sum(map(len, sl.values())), 'urls': sl} for sl in slices]
+    else:
+        buckets = [dict(b, urls=by_host) for b in split(by_host, args.parts, groups)]
+    for name, bucket in zip(names, buckets):
+        part = args.out / name
         domains = part / 'domains'
         domains.mkdir(parents=True, exist_ok=True)
         lines = [TOML_HEAD]
         for host in sorted(bucket['hosts']):
-            (domains / f'{host}.txt').write_text(''.join(u + '\n' for u in by_host[host]), encoding='utf-8')
+            (domains / f'{host}.txt').write_text(''.join(u + '\n' for u in bucket['urls'][host]), encoding='utf-8')
             lines.append(f'\n[domains."{host}"]')
             if shared[groups[host]] > 1:
                 lines.append(f'rate_group = "{groups[host]}"')
-            for k, v in SLOW_HOSTS.get(host, {}).items():
+            opts = dict(SLOW_HOSTS.get(host, {}))
+            if args.by_url and groups[host] in group_delay:
+                opts.setdefault('delay', group_delay[groups[host]])
+                opts.setdefault('max_delay', 300)
+            for k, v in opts.items():
                 lines.append(f'{k} = {toml_value(v)}')
         (part / 'crawl.toml').write_text('\n'.join(lines) + '\n', encoding='utf-8')
         (part / 'DONE').touch()
-        biggest = max(bucket['hosts'], key=lambda h: len(by_host[h]))
-        print(f'{part}: {bucket["total"]:>6} URL, {len(bucket["hosts"]):>3} host (lớn nhất: {biggest} {len(by_host[biggest])})')
+        biggest = max(bucket['hosts'], key=lambda h: len(bucket['urls'][h]))
+        print(f'{part}: {bucket["total"]:>6} URL, {len(bucket["hosts"]):>3} host (lớn nhất: {biggest} {len(bucket["urls"][biggest])})')
     if exclude:
         print('Đã bỏ host:', ', '.join(sorted(exclude)))
 
