@@ -28,7 +28,9 @@ JUNK_PATH = [
     ("login", re.compile(r"/(login|logout|wp-admin|wp-login|user/(login|register|password))", re.I)),
     ("action", re.compile(r"(banners/click|lich-lam-viec/export|_struts_action|p_p_lifecycle=1|/calendar/)", re.I)),
 ]
-LOGIN_HOSTS = re.compile(r"^(mail|sso|webmail|lms|dk-sis|ctt-sis|qldt|e)\.", re.I)
+LOGIN_HOSTS = re.compile(r"^(mail|sso|webmail|lms|dk-sis|ctt-sis|qldt)\.", re.I)
+# eHUST: chỉ phần tin tức công khai (thay thế ctt.hust.edu.vn, nay redirect sang đây); còn lại cần đăng nhập
+PUBLIC_PATHS = {"e.hust.edu.vn": ("/students/news",)}
 PAGE_PARAMS = re.compile(r"^(page|p|paged|start|offset|limit|sort|order|orderby)$", re.I)
 
 
@@ -57,6 +59,8 @@ def classify(url: str):
     if not (host == "hust.edu.vn" or host.endswith(".hust.edu.vn")):
         return "offsite", None, None, None
     if LOGIN_HOSTS.match(host):
+        return "login_host", None, None, None
+    if host in PUBLIC_PATHS and not path.startswith(PUBLIC_PATHS[host]):
         return "login_host", None, None, None
     ext = path.rsplit(".", 1)[-1].lower() if "." in path.rsplit("/", 1)[-1] else ""
     if ext in JUNK_EXT:
