@@ -87,6 +87,13 @@ class Runner:
 
     async def failed(self,row,problem):
         host,url=row['domain'],row['url'];cfg=self.config.domains[host];now=time.time()
+        # Retry caps: a page that still needs JS / has no text after 3 tries, or a host that still
+        # cannot be reached (DNS, TLS, timeout) after 6, will not recover within a crawl; retrying
+        # forever also keeps the run from ever completing. 429/5xx are not capped (server asked to wait).
+        capped=(problem.kind=='quality' and row['attempts']>=3) or (
+            problem.kind=='temporary' and problem.status is None and row['attempts']>=6)
+        if capped:
+            problem=FetchProblem('permanent',f'gave up after {row["attempts"]} attempts: {problem}',status=problem.status)
         if problem.kind=='permanent' or (problem.kind=='not_found' and row['not_found_count']>=1):
             self.store.permanent(url,str(problem),status=problem.status)
             LOG.warning('FAILED_PERMANENT domain=%s url=%s reason=%s',host,url,problem)
