@@ -16,6 +16,10 @@ python -m pytest tests -q                 # smoke test offline: HTML + PDF + DOC
 python prepare_crawl.py data/crawl_input/urls_todo.tsv --parts 4 --out crawl_parts
 ```
 - Mỗi host chỉ nằm trong **đúng 1 phần**, nên không ai crawl trùng host với ai, và mỗi host chỉ chịu 1 kết nối.
+- **Host chung server (cùng IP) luôn nằm cùng 1 phần và chung 1 rate limit** (`rate_group` trong toml).
+  Lý do: `hust.edu.vn`, `scls`, `sme`, `smse`, `fpt`, `fed`, `svbk`, `act`, `cdt`, `icpt`, `iet` cùng ở
+  `202.191.59.134`; server này trả 429 cho cả nhóm cùng lúc khi mỗi host chạy 1 req/3s riêng.
+  → part chứa nhóm này (~18k URL, delay 10s) là phần **chậm nhất (~2 ngày)**; các phần khác vài giờ.
 - `dlib.hust.edu.vn` bị bỏ mặc định (đang 403).
 - Chạy thử nhỏ: thêm `--limit-per-host 5`.
 
@@ -45,4 +49,5 @@ python crawl-content.py status --config crawl_parts/part-1/crawl.toml --output o
 ## Đã biết (smoke test thật 06/12/2026)
 - Nhiều file upload cũ đã chết (404), nhất là `ctt.hust.edu.vn/Upload/...` và `fami.../wp-content/uploads` → bình thường.
 - Một số DOCX cũ dùng font TCVN3/VNI (chữ kiểu `Nghiªn cøu`) → chưa chuyển mã, xử lý ở bước làm sạch.
+- `robots.txt` trả về trang HTML (vd `ctsv`) → coi như không có robots.txt (trước đây retry mãi).
 - `scls` (NukeViet) redirect thêm "/" cuối → mỗi URL tốn thêm 1 request, crawler tự theo.

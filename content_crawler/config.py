@@ -23,6 +23,7 @@ class DomainConfig:
     selectors: list[str] | None = None
     browser_wait_selector: str = 'main,article,[role="main"],#bodytext,.entry-content,.post-content'
     browser_wait_ms: int = 1000
+    rate_group: str | None = None  # hosts with the same value share one rate limit (same server/IP)
 
     def __post_init__(self):
         for name in ('timeout','delay','concurrency','retry_interval','retry_max','cooldown','cooldown_threshold','max_delay','min_chars','browser_wait_ms'):

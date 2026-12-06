@@ -17,7 +17,8 @@ Usage:
 from __future__ import annotations
 
 import argparse
-from collections import defaultdict
+import socket
+from collections import Counter, defaultdict
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -64,13 +65,26 @@ def read_urls(path: Path):
     return by_host
 
 
-def split(by_host, parts):
-    """Greedy: host lớn nhất vào phần đang ít URL nhất."""
+def server_of(host):
+    """IP của host; nhiều site HUST chung 1 server (vd scls/sme/smse/fpt...) và server
+    giới hạn theo IP người crawl -> các host chung IP phải chung 1 rate limit."""
+    try:
+        return socket.gethostbyname(host)
+    except OSError:
+        return host
+
+
+def split(by_host, parts, groups):
+    """Greedy theo nhóm server: nhóm lớn nhất vào phần đang ít URL nhất.
+    Host chung server luôn nằm cùng 1 phần (rate limit chung chỉ có hiệu lực trong 1 tiến trình)."""
+    members = defaultdict(list)
+    for host in by_host:
+        members[groups[host]].append(host)
     buckets = [{'hosts': [], 'total': 0} for _ in range(parts)]
-    for host, urls in sorted(by_host.items(), key=lambda kv: -len(kv[1])):
+    for _, hosts in sorted(members.items(), key=lambda kv: -sum(len(by_host[h]) for h in kv[1])):
         b = min(buckets, key=lambda b: b['total'])
-        b['hosts'].append(host)
-        b['total'] += len(urls)
+        b['hosts'] += hosts
+        b['total'] += sum(len(by_host[h]) for h in hosts)
     return buckets
 
 
@@ -94,7 +108,9 @@ def main(argv=None):
     if not by_host:
         raise SystemExit('Không có URL nào')
 
-    for i, bucket in enumerate(split(by_host, args.parts), 1):
+    groups = {h: server_of(h) for h in by_host}
+    shared = Counter(groups.values())
+    for i, bucket in enumerate(split(by_host, args.parts, groups), 1):
         part = args.out / f'part-{i}'
         domains = part / 'domains'
         domains.mkdir(parents=True, exist_ok=True)
@@ -102,6 +118,8 @@ def main(argv=None):
         for host in sorted(bucket['hosts']):
             (domains / f'{host}.txt').write_text(''.join(u + '\n' for u in by_host[host]), encoding='utf-8')
             lines.append(f'\n[domains."{host}"]')
+            if shared[groups[host]] > 1:
+                lines.append(f'rate_group = "{groups[host]}"')
             for k, v in SLOW_HOSTS.get(host, {}).items():
                 lines.append(f'{k} = {toml_value(v)}')
         (part / 'crawl.toml').write_text('\n'.join(lines) + '\n', encoding='utf-8')

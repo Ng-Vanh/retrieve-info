@@ -70,20 +70,31 @@ class HttpClient:
         self.clock,self.sleep=clock,sleep
         self.session=None
         self.resolver=None
-        self.locks={h:asyncio.Lock() for h in config.domains}
+        # Hosts sharing a server (rate_group, e.g. its IP) share one lock and one request clock,
+        # so a server hosting 10 sites still sees one request per `delay`, not ten.
+        groups={c.rate_group or h for h,c in config.domains.items()}
+        group_locks={g:asyncio.Lock() for g in groups}
+        self.group_of={h:c.rate_group or h for h,c in config.domains.items()}
+        self.locks={h:group_locks[self.group_of[h]] for h in config.domains}
+        self.group_next={g:0.0 for g in groups}
+        self.group_hosts={g:[h for h in config.domains if self.group_of[h]==g] for g in groups}
         self.robot_locks={}
 
     async def raw(self,url,host):
         cfg=self.config.domains[host]
         # Count robots, retries, redirects, and browser requests in the same limiter.
+        group=self.group_of[host]
         async with self.locks[host]:
             while True:
                 state=self.store.domain(host)
-                wait=max(state['next_request'],state['cooldown_until'])-self.clock()
+                wait=max(state['next_request'],state['cooldown_until'],self.group_next[group])-self.clock()
                 if wait<=0:break
                 await self.sleep(wait)
             now=self.clock()
-            self.store.domain_update(host,next_request=now+max(cfg.delay,self.store.domain(host)['delay']))
+            spacing=max(cfg.delay,self.store.domain(host)['delay'])
+            self.store.domain_update(host,next_request=now+spacing)
+            # A 429 on any member slows the whole server group (its delay was raised by the scheduler).
+            self.group_next[group]=now+max([spacing]+[self.store.domain(h)['delay'] for h in self.group_hosts[group]])
         try:
             if self.transport:
                 return await self.transport(url,cfg)
@@ -132,11 +143,15 @@ class HttpClient:
                     try:body=reply.body.decode('utf-8-sig')
                     except UnicodeDecodeError as exc:raise FetchProblem('temporary','Invalid robots encoding') from exc
                     if re.search(r'<(?:!doctype|html|head|body|script|h[1-6]|div|form)\b',body[:4096],re.I):
-                        raise FetchProblem('temporary','HTML returned instead of robots.txt')
-                    directives=[line.split('#',1)[0].strip() for line in body.splitlines()]
-                    if any(directives) and not any(re.match(r'(?:user-agent|allow|disallow|sitemap|crawl-delay|request-rate|host)\s*:',line,re.I) for line in directives):
-                        raise FetchProblem('temporary','Unrecognized robots response, refusing to assume allow-all')
-                    mode='rules'
+                        # Soft-404 page served as robots.txt (e.g. ctsv): it contains no rules, so there are
+                        # none to obey; treated like a missing robots.txt, as major crawlers do.
+                        LOG.warning('robots origin=%s served HTML; treating as no robots.txt',origin)
+                        body,mode='','allow'
+                    else:
+                        directives=[line.split('#',1)[0].strip() for line in body.splitlines()]
+                        if any(directives) and not any(re.match(r'(?:user-agent|allow|disallow|sitemap|crawl-delay|request-rate|host)\s*:',line,re.I) for line in directives):
+                            raise FetchProblem('temporary','Unrecognized robots response, refusing to assume allow-all')
+                        mode='rules'
                 self.store.save_robot(origin,body,mode,self.clock()+self.config.robots_ttl)
                 LOG.info('robots origin=%s mode=%s',origin,mode)
             if mode=='deny':
