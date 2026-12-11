@@ -80,7 +80,7 @@ def language(text: str, url: str) -> str:
 # ---------- flags ----------
 CONTACT_URL = re.compile(r'lien-he|contact|person|giang-vien|can-bo|staff|nhan-su|thanh-vien|member|phong-ban|don-vi', re.I)
 LISTING_URL = re.compile(r'/(tag|tags|category|categories|danh-muc|chuyen-muc|author|tac-gia|archives?)(/|$)|/page/\d+|[?&]page=\d+', re.I)
-ERROR_TEXT = re.compile(r'(404|không tìm thấy trang|trang không tồn tại|page not found|not found|vui lòng đăng nhập|please log ?in|access denied)', re.I)
+ERROR_TEXT = re.compile(r'(404|không tìm thấy trang|trang không tồn tại|page not found|not found|nothing found|can.t find what you|không có dữ liệu|vui lòng đăng nhập|please log ?in|access denied)', re.I)
 MSSV = re.compile(r'\b20\d{6}\b')
 PERSON_LINE = re.compile(r'\b(Nguyễn|Trần|Lê|Phạm|Hoàng|Huỳnh|Phan|Vũ|Võ|Đặng|Bùi|Đỗ|Hồ|Ngô|Dương|Lý)\s+\w+.*\b(\d{1,2}[/.-]\d{1,2}[/.-](19|20)\d{2}|20\d{6})\b')
 

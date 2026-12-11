@@ -73,7 +73,7 @@ def published_at(url: str, content: str, pdf_meta: dict | None = None) -> str | 
     m = _URL_DATE.search(url)
     if m and (v := _iso(m.group(1), m.group(2), m.group(3))):
         return v
-    head = content[:1500]
+    head = content[:600]  # ngày đăng thường ngay dưới title; sâu hơn dễ gặp ngày sinh, hạn nộp…
     for rx in (_VN_DATE, _NUM_DATE):
         m = rx.search(head)
         if m and (v := _iso(m.group(3), m.group(2), m.group(1))):
