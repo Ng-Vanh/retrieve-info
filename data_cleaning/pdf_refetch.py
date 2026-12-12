@@ -109,13 +109,14 @@ def main(argv=None):
     p.add_argument('--cache', type=Path, required=True)
     p.add_argument('--delay', type=float, default=3.0)
     p.add_argument('--shared-delay', type=float, default=10.0, help='delay for an IP hosting >=3 crawled hosts')
+    p.add_argument('--exclude-host', action='append', default=[], help='bỏ qua host (vd server đang không truy cập được)')
     p.add_argument('--wait-for', help='wait while a crawl-content.py run whose args contain this is alive (shared servers only)')
     args = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
     args.cache.mkdir(parents=True, exist_ok=True)
 
     urls = pdf_urls(args.src)
-    todo = [u for u in urls if not cache_path(args.cache, u).exists()]
+    todo = [u for u in urls if not cache_path(args.cache, u).exists() and urlsplit(u).hostname not in args.exclude_host]
     LOG.info('pdf urls=%d cached=%d todo=%d', len(urls), len(urls) - len(todo), len(todo))
     by_host = defaultdict(list)
     for u in todo:
