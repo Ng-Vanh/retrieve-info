@@ -78,7 +78,7 @@ def language(text: str, url: str) -> str:
 
 
 # ---------- flags ----------
-CONTACT_URL = re.compile(r'lien-he|contact|person|giang-vien|can-bo|staff|nhan-su|thanh-vien|member|phong-ban|don-vi', re.I)
+CONTACT_URL = re.compile(r'lien-he|contact|con-nguoi|/people/|person|giang-vien|can-bo|staff|nhan-su|thanh-vien|member|phong-ban|don-vi', re.I)
 LISTING_URL = re.compile(r'/(tag|tags|category|categories|danh-muc|chuyen-muc|author|tac-gia|archives?)(/|$)|/page/\d+|[?&]page=\d+', re.I)
 ERROR_TEXT = re.compile(r'(404|không tìm thấy trang|trang không tồn tại|page not found|not found|nothing found|can.t find what you|không có dữ liệu|vui lòng đăng nhập|please log ?in|access denied)', re.I)
 MSSV = re.compile(r'\b20\d{6}\b')

@@ -33,6 +33,8 @@ def test_boilerplate():
     assert new == 'Tiêu đề' and flag == 'thin'  # chỉ có sidebar: không giữ lại menu
     new, n, flag = boilerplate.strip(docs[-1]['content'], '', lines, docs[-1]['url'])
     assert new == docs[-1]['content'] and flag == 'bp_suspect'  # trang liên hệ: giữ nguyên
+    new, n, flag = boilerplate.strip('\n'.join(menu + ['Trần Thị Hậu', 'ThS']), '', lines, 'https://x/vi/con-nguoi/tran-thi-hau')
+    assert new == 'Trần Thị Hậu\nThS' and flag is None  # hồ sơ người: ngắn là bình thường
 
 
 def test_menu_block():

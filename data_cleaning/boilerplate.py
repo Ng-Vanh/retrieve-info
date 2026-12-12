@@ -9,8 +9,9 @@ Dòng 1 từ cũng tính (mục menu "Liên hệ", "VI", "EN").
   >= 10 trang (và >= 5% host) chỉ bị xóa khi đứng thành khối >= 3 dòng liền nhau.
 
 Trang còn < MIN_CHARS sau khi bỏ: thân bài không lấy được khi crawl (vd sem.hust.edu.vn chỉ có
-title + sidebar "tin mới") → giữ phần còn lại, gắn cờ `thin`. Riêng trang liên hệ/giới thiệu cá
-nhân (địa chỉ, email lặp ở footer nhưng chính là nội dung) → giữ nguyên, gắn `bp_suspect`.
+title + sidebar "tin mới") → giữ phần còn lại, gắn cờ `thin`. Ngoại lệ: trang liên hệ (địa chỉ, email
+lặp ở footer nhưng chính là nội dung) → giữ nguyên, gắn `bp_suspect`; hồ sơ người (tên + học vị)
+→ giữ bản đã bỏ menu, không gắn cờ.
 """
 from __future__ import annotations
 
@@ -24,7 +25,9 @@ SECTION_FRAC, SECTION_DOCS = 0.5, 8
 MIN_CHARS = 100
 LANG_SEG = {'vi', 'en', 'en_us', 'vi_vn', 'vn', 'web'}
 FOOTER = re.compile(r'^(copyright|bản quyền|©|\(c\)\s*\d{4}|all rights reserved|powered by|thiết kế bởi|designed by)', re.I)
-CONTACT_URL = re.compile(r'lien-he|contact|/person|giang-vien|can-bo|staff|thanh-vien|member|/organs', re.I)
+CONTACT_URL = re.compile(r'lien-he|contact', re.I)
+# Hồ sơ người: thân trang chỉ là tên + học vị, ngắn là bình thường — giữ bản đã bỏ menu, không gắn thin
+PERSON_URL = re.compile(r'con-nguoi|/people/|/person|giang-vien|can-bo|staff|thanh-vien|member|/organs', re.I)
 
 
 def section(url: str) -> str:
@@ -100,5 +103,7 @@ def strip(content: str, title: str, lines: set[str], url: str = '', menu: set[st
     if len(new) < MIN_CHARS:
         if CONTACT_URL.search(url):
             return content, 0, 'bp_suspect'
+        if new and PERSON_URL.search(url):
+            return new, len(content) - len(new), None
         return new or title, len(content) - len(new or title), 'thin'
     return new, len(content) - len(new), None
