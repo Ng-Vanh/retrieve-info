@@ -66,4 +66,8 @@ def load(cache: Path, url: str) -> dict | None:
     f = cache_path(cache, url)
     if not f.exists():
         return None
-    return json.loads(f.read_text(encoding='utf-8'))
+    try:
+        return json.loads(f.read_text(encoding='utf-8'))
+    except (ValueError, OSError):  # file ghi dở khi tiến trình bị dừng: xóa để lần tải sau tải lại
+        f.unlink(missing_ok=True)
+        return None

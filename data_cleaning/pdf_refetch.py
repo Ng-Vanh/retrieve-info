@@ -82,7 +82,10 @@ def worker(ip, urls, cache, delay, wait_pattern, stats, lock):
             data = pages_of(body)
             data['url'] = url
             tmp = target.with_suffix('.tmp')
-            tmp.write_text(json.dumps(data, ensure_ascii=False), encoding='utf-8')
+            with open(tmp, 'w', encoding='utf-8') as fh:
+                fh.write(json.dumps(data, ensure_ascii=False))
+                fh.flush()
+                os.fsync(fh.fileno())  # không để file rỗng nếu máy/tiến trình dừng ngay sau rename
             os.replace(tmp, target)
             key = 'ok'
         except urllib.error.HTTPError as e:
